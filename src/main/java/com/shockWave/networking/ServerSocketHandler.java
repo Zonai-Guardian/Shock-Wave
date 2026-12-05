@@ -24,6 +24,7 @@ public class ServerSocketHandler {
 
     private boolean shouldShutDown = false;
     public boolean isReceivingThreadRunning = false;
+    public int receivingThreadPOR = 10;
 
     public long lastPacketReceiveTime = 0; // 0 means that it has not received a packet yet
     public PacketWrapper splitPacketWrapper = new PacketWrapper(null);
@@ -53,12 +54,13 @@ public class ServerSocketHandler {
         shouldShutDown = true;
     }
     public boolean isReadyToShutDown() {
-        return isReceivingThreadRunning;
+        return !isReceivingThreadRunning;
     }
     public void finishShutDown() {
         closeStreams();
     }
     public void closeStreams() {
+        shouldShutDown = true;
         // Close inputStream
         try {
             if (inputStream != null) {
@@ -85,10 +87,12 @@ public class ServerSocketHandler {
         } else {
             isReceivingThreadRunning = true;
             while (Game.server.shouldStopServer == false && shouldShutDown == false) { // If either of them becomes true it will stop
+                receivingThreadPOR = EngineCalculator.getPOR();
                 if (clientSocket.isConnected()) {
+                    if (Game.server.socketManager.getClientID(clientAddress, clientPort, shouldShutDown) == null) {break;} // Stops the loop if this handler is now longer in the list of active SocketHandlers in ServerSocketManager
+                    
                     ArrayList<Packet> packets = PacketManager.readPacketsFromInputStream(inputStream, Game.server.socketManager.getClientID(clientAddress, clientPort), splitPacketWrapper);
                     for (Packet packet : packets) {
-                        System.out.println("Received a packet via a Socket!");
                         Game.server.socketManager.packetsReceived.add(packet);
                         lastPacketReceiveTime = System.currentTimeMillis();
                     }

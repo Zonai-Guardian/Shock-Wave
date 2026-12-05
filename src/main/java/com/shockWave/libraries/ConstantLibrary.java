@@ -29,6 +29,9 @@ public class ConstantLibrary {
         public static final Font GTEXTFIELD_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 30);
         public static final Font CLIENT_PLACEHOLDER_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 20);
 
+        //   Chat Stuff
+        public static final Font CHAT_FONT = new Font("Sanserif", Font.PLAIN, 30);
+
         public static class MenuComponent {
             private static Color clearColor = new Color(0, 0, 0, 0);
 

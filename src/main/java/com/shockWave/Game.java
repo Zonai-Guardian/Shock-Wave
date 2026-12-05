@@ -99,7 +99,7 @@ public class Game implements Runnable {
     public static Point displayOffset = new Point(0, 0);
     //windowed or full-screen
     public static Dimension windowedSize = new Dimension(gameResolution.width / 2, gameResolution.height / 2);
-    public static boolean isFullScreen = true;
+    public static boolean isFullScreen = false;
 
     //game loop vars
     private int fps = 0;
@@ -112,6 +112,8 @@ public class Game implements Runnable {
     
     public String elementBeingLoaded = "Nothing";
     public Double loadDataProgress = 0.0;
+    public static volatile boolean hasLoadedClientData = false;
+    public static volatile boolean hasLoadedServerData = true;
 
     //loaders
     public static FileModifier fileModifier = new FileModifier();
@@ -190,6 +192,8 @@ public class Game implements Runnable {
 
         // Shut down server
         shutDownServer();
+        shutDownClient();
+        
         System.exit(0);
     }
     public static Insets getFrameInsets() {
@@ -297,35 +301,52 @@ public class Game implements Runnable {
         notificationManager.addNotification(new Notification("Successfully Started Server", message, "serverIcon", 30.0));
     }
     public static void shutDownServer() {
+        System.out.println("Called Game.shutDownServer()! Server Before: " + server);
         if (server != null) {server.shutDown();}
+        server = null;
         gameState = GameState.MENUS;
+        System.out.println("Called Game.shutDownServer()! Server After: " + server);
+    }
+    public static void shutDownServerGently() {
+        System.out.println("Called Game.shutDownServerGently()! Server Before: " + server);
+        if (server != null) {server.shutDownGently();}
+        gameState = GameState.MENUS;
+        System.out.println("Called Game.shutDownServerGently()! Server After: " + server);
     }
     public void startClient(String displayName) {
         // Should start the client
         client = new Client(displayName);
         if (server != null) {gameState = GameState.PLAY;}
     }
+    // Public Address and port:  96.241.89.130:1234
+    // Local  Address and port:  127.0.0.1:1234
     public void startClient(String displayName, InetAddress serverAddress, int serverPort) {
         // Should start the client
         client = new Client(displayName, serverAddress, serverPort);
         if (client.socketManager.isConnected) {
             gameState = GameState.PLAY;
-            notificationManager.addNotification(new Notification("Successfully Connected To Server", "Server accepted connection", "successIcon", 5.0));
+            notificationManager.addNotification(new Notification("Successfully Connected To Server", "Server accepted connection", "successIcon", 10.0));
         } else {
-            notificationManager.addNotification(new Notification("Failed To Connect To Server", "Connecting to the server was rejected by the server", "errorIcon", 5.0));
+            notificationManager.addNotification(new Notification("Failed To Connect To Server", "Connecting to the server was rejected by the server", "errorIcon", 10.0));
             client = null;
         }
+        System.out.println("Starting Progression 4");
         
     }
     public static void shutDownClientGently() {
+        System.out.println("Called Game.shutDownClientGently()! Client Before: " + client);
         client.shutDownClientGently();
         gameState = GameState.MENUS;
+        //menuManager.deleteClientMenus();
         menuManager.setPath("start", Direction5.RIGHT);
+        System.out.println("Called Game.shutDownClientGently()! Client After: " + client);
     }
     public static void shutDownClient() {
+        System.out.println("Called Game.shutDownClient()! Client Before: " + client);
         client = null;
         gameState = GameState.MENUS;
         menuManager.setPath("start", Direction5.RIGHT);
+        System.out.println("Called Game.shutDownClient()! Client After: " + client);
     }
 
     // Loaders
@@ -402,7 +423,7 @@ public class Game implements Runnable {
 
             Menu joinMenu = new Menu("join");
             joinMenu.shadingDirection = Direction5.CENTER;
-            GTextField field = new GTextField("Host IP Address", "1234567890.:", 17, true);
+            GTextField field = new GTextField("Host IP Address", "1234567890.:", 50, true);
             field.setCommons(null, "The IP address of the world host");
             field.setDisplayRect(new Point(center.x, center.y - distance * 2 - fieldHeight), GComponentSizes.MEDIUM, Direction8.CENTER_BOTTOM);
             field.activationType = ActivationType.TARGET;
@@ -553,9 +574,21 @@ public class Game implements Runnable {
             toggle.isEnabled = isFullScreen;
             menu.addGComponent(toggle);
             
+            toggle = new GToggle(){
+                @Override 
+                public void toggleComponent(boolean isNowEnabled) {
+                    Game.settings.isDebugEnabled = isNowEnabled;
+                }
+            };
+            toggle.setCommons("Debug Mode", "Toggle whether or not Debug Mode is enabled");
+            toggle.setDisplayRect(new Point(gameResolution.width / 2, 400), GComponentSizes.LARGE, Direction8.CENTER_TOP);
+            toggle.componentStyle = ComponentStyle.SETTINGS;
+            toggle.isEnabled = Game.settings.isDebugEnabled;
+            menu.addGComponent(toggle);
+            
             toggle = new GToggle();
             toggle.setCommons("Extra-Random-Useless Toggle", "Doesn't the toggle animation look sooooo smooooth?");
-            toggle.setDisplayRect(new Point(gameResolution.width / 2, 400), GComponentSizes.LARGE, Direction8.CENTER_TOP);
+            toggle.setDisplayRect(new Point(gameResolution.width / 2, 500), GComponentSizes.LARGE, Direction8.CENTER_TOP);
             toggle.componentStyle = ComponentStyle.SETTINGS;
             toggle.isEnabled = true;
             menu.addGComponent(toggle);
@@ -564,6 +597,9 @@ public class Game implements Runnable {
 
             menuManager.addMenu(menu);
         }
+        
+        // Empty Menu (for when menus can't be found)
+        menuManager.addMenu(new Menu("empty"));
     }
     private void loadImages() {
         images.add("cursor", fileModifier.loadImage("cursor.png", FileModifier.IMAGE_PATH_GUI));
@@ -646,7 +682,7 @@ public class Game implements Runnable {
                     menuManager.goBackPath(null);
                     break;
                 case "force_quit":
-                    if (keyboard.heldKeys.contains("ctrl")) {Game.exitGame(0);}
+                    Game.exitGame(0);
                     break;
                 case "vibrate_up":
                     controller.startVibration(1.0, 1.0, 250);
@@ -678,7 +714,8 @@ public class Game implements Runnable {
                     isGameFrozen = !isGameFrozen;
                     break;
                 case "notification":
-                    notificationManager.addNotification(new Notification("Test Notification " + EngineCalculator.randomRange(0, 10), "Randomly generated numbers: " + EngineCalculator.randomRange(0, 50), "serverIcon", 5.0));
+                    // Old desc:"Randomly generated numbers: " + EngineCalculator.randomRange(0, 50)
+                    notificationManager.addNotification(new Notification("Test Notification " + EngineCalculator.randomRange(0, 10), "Hi", "serverIcon", 5.0));
                     break;
                 case "copy":
                     if (Game.keyboard.heldKeys.contains("ctrl")) {Game.menuManager.textManager.handleKey("copy");}
@@ -686,6 +723,28 @@ public class Game implements Runnable {
                 case "paste":
                     if (Game.keyboard.heldKeys.contains("ctrl")) {Game.menuManager.textManager.handleKey("paste");}
                     break;
+                case "accept":
+                    boolean shoultTrySelectedTextField = false;
+                    if (menuManager.getSelectionID() != null) {
+                        GComponent gcomp = menuManager.getGComponentByID(menuManager.getSelectionID(), true);
+                        if (gcomp != null) {
+                            gcomp.handleAccept();
+                        } else {
+                            shoultTrySelectedTextField = true;
+                        }
+                    } else {
+                        shoultTrySelectedTextField = true;
+                    }
+
+                    if (shoultTrySelectedTextField) {
+                        Integer gcompID = menuManager.textManager.getTargetID();
+                        if (gcompID != null) {
+                            GComponent gcomp = menuManager.getGComponentByID(gcompID, true);
+                            if (gcomp != null) {
+                                gcomp.handleAccept();
+                            }
+                        }
+                    }
                 default:
                     //System.out.println("Un-handled action \"" + action + "\" in Game.activateAction()");
                     break;
@@ -759,12 +818,15 @@ public class Game implements Runnable {
         
         // Finish shutting client down gently
         if (client != null && client.clientState == ClientState.SHUTTING_DOWN && client.socketManager.isReadyToShutDown()) {
+            client.socketManager = null;
             client = null;
         }
         if (server != null && server.serverState == ServerState.STOPPING && server.isReadyToShutDown()) {
             server.finishShutDown();
             server = null;
         }
+
+        if (client != null && client.clientState == ClientState.LOADING) {updateMenus = false;} // Do not update menus if client is loading, leads to game crashes
         
         if (updateMenus) {menuManager.update();}
         notificationManager.update();
@@ -795,7 +857,17 @@ public class Game implements Runnable {
             Graphics2D g = (Graphics2D) gOriginal.create();
             g.translate(displayOffset.x, displayOffset.y);
             g.scale(displayScale.x, displayScale.y);
+            //g.shear(0.5, 0.0);  // Oh my...
+            
+            render(g);
 
+            //   Rendering like this makes the text look really bad and pixelated.
+            //   But if I did render like this I would be able to blure the displayed image dynamically
+            // BufferedImage display = new BufferedImage(gameResolution.width, gameResolution.height, BufferedImage.TYPE_INT_ARGB);
+            // render(display.createGraphics());
+            // g.drawImage(display, 0, 0, gameResolution.width, gameResolution.height, null);
+        }
+        private void render(Graphics2D g) {
             switch(gameState) {
                 case STARTUP:
                     g.setColor(Color.DARK_GRAY);
@@ -824,6 +896,25 @@ public class Game implements Runnable {
             //renderRings(g);
             
             renderDebug(g);
+
+            g.setColor(Color.GRAY);
+
+            /*
+            int maxWidth = 500;
+            g.fillRect(400, 200, maxWidth, 800);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font("Sanserif", Font.PLAIN, 30));
+            ArrayList<String> lines = GraphicsCalculator.separateStringIntoLines("This is a test string that is very long. If you don't like how long it is (Spaces!:                                                                                 ) then that's fine because it is for testing purposes. If I have a suuuuperrrr long word like the word supercalafragalisticespialadosousThenItMightHaveProblems but it might not. Hello can you see me right now? This thingy needs to be as long as possible because something is not working right.",
+                maxWidth, g.getFontMetrics()
+            );
+            int offset = g.getFontMetrics().getAscent();
+            int y = 200 + offset;
+            for (String line : lines) {
+                g.drawString(line, 400, y);
+                y += offset;
+            }
+             */
+
         }
         private void renderMenuBackground(Graphics g) {
             //gameResolution
@@ -920,7 +1011,9 @@ public class Game implements Runnable {
                         debugStrings.add("Menu Path: " + menuManager.getMenuPath());
                         debugStrings.add("Controller Selection Point: " + EngineCalculator.toString(controller.getSelectionPoint()));
                         debugStrings.add("Controller Selection Rect: " + EngineCalculator.toString(menuManager.getMenu(menuManager.getActiveMenuName()).controllerSelectionRectsBounds));
-                        debugStrings.add("Menu Shading Direction: " + menuManager.getMenu(menuManager.getActiveMenuName()).shadingDirection.toString());
+                        if (menuManager.getMenu(menuManager.getActiveMenuName()).shadingDirection != null) {
+                            debugStrings.add("Menu Shading Direction: " + menuManager.getMenu(menuManager.getActiveMenuName()).shadingDirection.toString());
+                        }
                         debugStrings.add("Menu Selection ID: " + EngineCalculator.toString(menuManager.getSelectionID()));
                         break;
                     case MENU_ANIMATION_INFO:
@@ -944,13 +1037,15 @@ public class Game implements Runnable {
                         debugStrings.add("Server: " + server);
                         if (server != null && server.socketManager != null) {
                             debugStrings.add("Server State: " + server.serverState);
+                            debugStrings.add("isReadyToShutDown=" + server.socketManager.isReadyToShutDown());
+                            debugStrings.add("Thread Accepting Clients POR: " + Game.server.socketManager.acceptSocketsThreadPOR);
                             debugStrings.add("  Connected Handlers:");
                             for (ServerSocketHandler handler : server.socketManager.sockets) {
-                                debugStrings.add("Handler{ID=" + handler.clientID + ", isReceivingThreadRunning=" + handler.isReceivingThreadRunning + ", lastPacketReceiveTime=" + handler.lastPacketReceiveTime + "}");
+                                debugStrings.add("Handler{ID=" + handler.clientID + ", isReceivingThreadRunning=" + handler.isReceivingThreadRunning + "(" + handler.receivingThreadPOR + "), lastPacketReceiveTime=" + handler.lastPacketReceiveTime + "}");
                             }
                             debugStrings.add("  Disconnected Handlers:");
                             for (ServerSocketHandler handler : server.socketManager.disconnectedSockets) {
-                                debugStrings.add("Handler{ID=" + handler.clientID + ", isReceivingThreadRunning=" + handler.isReceivingThreadRunning + ", lastPacketReceiveTime=" + handler.lastPacketReceiveTime + "}");
+                                debugStrings.add("Handler{ID=" + handler.clientID + ", isReceivingThreadRunning=" + handler.isReceivingThreadRunning + "(" + handler.receivingThreadPOR + "), lastPacketReceiveTime=" + handler.lastPacketReceiveTime + "}");
                             }
                         }
                         break;
@@ -958,10 +1053,12 @@ public class Game implements Runnable {
                         debugStrings.add(header + "Client Info");
                         debugStrings.add("Client: " + client);
                         if (client != null && client.socketManager != null) {
-                            debugStrings.add("ID=" + client.player.id);
+                            if (client.player != null) {debugStrings.add("ID=" + client.player.id);}
+                            debugStrings.add("Client State=" + client.clientState);
                             debugStrings.add("isConnected=" + client.socketManager.isConnected);
                             debugStrings.add("isHost=" + client.socketManager.isHost);
                             debugStrings.add("isPacketReceivingThreadRunning=" + client.socketManager.isPacketReceivingThreadRunning);
+                            debugStrings.add("isReadyToShutDown=" + client.socketManager.isReadyToShutDown());
                         }
                         break;
                 }

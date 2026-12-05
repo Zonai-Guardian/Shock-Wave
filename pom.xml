@@ -7,7 +7,7 @@
     <!-- Requested Group ID -->
     <groupId>Zonai-Guardian</groupId>
     <artifactId>shock-wave</artifactId>
-    <version>0.2.1</version>
+    <version>0.2.2</version>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
@@ -48,6 +48,14 @@
             <artifactId>Jamepad</artifactId>
             <version>1.3.2</version>
         </dependency>
+
+        <!-- Profanity Filter -->
+        <dependency>
+            <groupId>io.github.bram-atmire</groupId>
+            <artifactId>java-profanity-filter</artifactId>
+            <version>0.1.0</version>
+        </dependency>
+
     </dependencies>
 
     <build>

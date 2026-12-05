@@ -52,6 +52,11 @@ public class GComponent implements Cloneable{
             new Dimension(250, 60),
             new Dimension(1000, 60),
             new Dimension(1000, 60)
+        ),
+        CHAT_SIZE(
+            new Dimension(100, 100),
+            new Dimension(Game.gameResolution.width - 200, 100),
+            new Dimension(100, 100)
         );
 
         public Dimension buttonSize;
@@ -67,9 +72,9 @@ public class GComponent implements Cloneable{
     public static enum ComponentStyle {SIMPLE, SETTINGS}
 
     // for creating GComponents
-    private Point creationPosition;
-    private GComponentSizes creationSize;
-    private Direction8 creationDirection;
+    public Point creationPosition;
+    public GComponentSizes creationSize;
+    public Direction8 creationDirection;
 
     public Direction5 animationDirection = null; // leaves null for default direction (right to left)
 
@@ -211,6 +216,9 @@ public class GComponent implements Cloneable{
                 // Do Nothing...
                 break;
         }
+    }
+    public void handleAccept() {
+        // Do nothin-mainly for overriding
     }
     public void render(Point offset, Graphics2D g) {
         //render will do nothing in GComponent and must be overridden

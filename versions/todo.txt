@@ -1,0 +1,13 @@
+To Do:
+	Fix connecting between different devices
+	Add chat feature
+	Optimize jar file size by generating the large shading images with code
+	Switch to Netty BEFORE making fast paced combat
+	
+	Make Shock Wave Logo
+	Make window icon
+	Make Shock Wave title image
+
+Done:
+	Make and commit website
+    

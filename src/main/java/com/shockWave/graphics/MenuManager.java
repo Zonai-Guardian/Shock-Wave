@@ -74,14 +74,20 @@ public class MenuManager {
         if (timeOverComponent < maxTimeOverComponent) {timeOverComponent++;}
     }
     private void updateMenuComponents() {
+        if (getMenu(getActiveMenuName()) == null) {return;}
+        
         getMenu(getActiveMenuName()).updateMenuComponents();
     }
     private void updateSelections() {
         deselectAllComponents(getActiveMenuName());
         // This method updates what components that are selected by accessing the cursor position in the mouse
         // Mouse Selection
-        GComponent selectedByMouse = getMenu(getActiveMenuName()).getGComponentUnderCursor(Game.mouse.getCursorDisplayCoords(), getNextMenuAnimationOffset(), 0);
-        if (selectedByMouse != null) {
+        Menu menuToCheck = getMenu(getActiveMenuName());
+        GComponent selectedByMouse = null;
+        if (
+            menuToCheck != null &&
+            (selectedByMouse = menuToCheck.getGComponentUnderCursor(Game.mouse.getCursorDisplayCoords(), getNextMenuAnimationOffset(), 0)) != null
+        ) {
             // A Component is/should be selected
             selectedByMouse.selected = true;
             if (selectedComponentID != null && selectedComponentID == selectedByMouse.id) {
@@ -130,7 +136,7 @@ public class MenuManager {
 
     // Handlers
     public void handleMenuMouseClick() {
-        if (animationFrame <= framesToChangeMenu) {return;} // Don't do anything if switching Menus
+        if (menuMap.containsKey(getActiveMenuName()) == false || animationFrame <= framesToChangeMenu) {return;} // Don't do anything if switching Menus
         Point cc = Game.mouse.getCursorDisplayCoords(); // Cursor Coords
         getMenu(getActiveMenuName()).handleMouseClick(cc, 0);
     }
@@ -167,6 +173,7 @@ public class MenuManager {
         deselectAllComponents(getActiveMenuName());
         if (menuName.equals(getActiveMenuName()) == false) {
             previousMenu = getActiveMenuName();
+            menuPath.clear();
             menuPath.add(menuName);
             resetMenuVars();
             animationDirection = newAnimationDirection == null ? defaultChangeAnimationDirection : newAnimationDirection;
@@ -175,7 +182,7 @@ public class MenuManager {
     public void goBackPath(Direction5 newAnimationDirection) {
         deselectAllComponents(getActiveMenuName());
 
-        boolean didMenuHandleGoingBackPath = getMenu(getActiveMenuName()).handleGoingBackPack();
+        boolean didMenuHandleGoingBackPath = getMenu(getActiveMenuName()).handleGoingBackPath();
         
         if (didMenuHandleGoingBackPath == false) {
             if (menuPath.size() > 1) {
@@ -219,9 +226,13 @@ public class MenuManager {
         if (menuMap.containsKey(menuName)) {
             return menuMap.get(menuName);
         } else {
-            System.out.println("There is not a Menu in menuMap for menuName \"" + menuName + "\" in MenuManager.getMenuFromMap()");
-            EngineCalculator.printStackTrace();
-            return null;
+            if (menuName.equals("empty")) {
+                EngineCalculator.printStackTrace();
+                return null;
+            } else {
+                System.out.println("There is not a Menu in menuMap for menuName \"" + menuName + "\" in MenuManager.getMenuFromMap()");
+                return getMenuFromMap("empty");
+            }
         }
     }
     public String getActiveMenuName() {
@@ -270,6 +281,11 @@ public class MenuManager {
             return;
         }
         menuMap.put(menu.getName(), menu);
+    }
+
+    // Deleters
+    public void deleteClientMenus() {
+        menuMap.entrySet().removeIf(entry -> entry.getKey().startsWith("c_"));
     }
 
     // Rendering Getters

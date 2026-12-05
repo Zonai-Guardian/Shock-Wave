@@ -60,7 +60,8 @@ public class NotificationManager {
         }
     }
     public void render(Graphics2D g) {
-        for (Notification noti : notifications) {
+        ArrayList<Notification> threadSafeNotifications = new ArrayList<>(notifications);
+        for (Notification noti : threadSafeNotifications) {
             noti.render(g);
         }
     }

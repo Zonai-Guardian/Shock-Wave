@@ -10,7 +10,9 @@ import java.io.InputStreamReader;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
+import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
@@ -18,6 +20,9 @@ import java.net.URI;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -25,14 +30,17 @@ import java.util.concurrent.LinkedBlockingQueue;
 import com.shockWave.Game;
 import com.shockWave.engine.EngineCalculator;
 import com.shockWave.networking.PacketManager.PacketPurpose;
+import com.shockWave.savers.Settings;
 import com.shockWave.server.Server;
 import com.shockWave.server.ServerPacketPurpose;
 
 public class ServerSocketManager {
+    private static ArrayList<String> forbiddenWords = null;
+
     public ServerSocket serverSocket = null;
     private int port;
 
-    public LinkedBlockingQueue<ServerPacketPurpose> packetsToGenerate = new LinkedBlockingQueue<>();
+    public LinkedBlockingQueue<ComplexPacketPurpose> packetsToGenerate = new LinkedBlockingQueue<>();
     public LinkedBlockingQueue<Packet> packetsToSend = new LinkedBlockingQueue<>();
     public LinkedBlockingQueue<Packet> packetsReceived = new LinkedBlockingQueue<>();
     public LinkedBlockingQueue<Packet> packetsForDevice = new LinkedBlockingQueue<>(); // This will hold packets for the client that is on this device
@@ -44,9 +52,8 @@ public class ServerSocketManager {
     public DataInputStream datagramStreamIn = null;
     public DataOutputStream datagramStreamOut = null;
 
-    // For sending packets to individual clients
-    // maybe use this:
-    //public LinkedHashMap<Integer, ArrayList<Packet>> packetsForClients = new LinkedHashMap<>();
+    public int acceptSocketsThreadPOR = 10; // POR stands for Proof Of Running
+
 
     public ServerSocketManager(int port) {
         this.port = port;
@@ -92,10 +99,11 @@ public class ServerSocketManager {
         if (serverSocket == null) {
             try {
                 serverSocket = new ServerSocket(port);
+                serverSocket.setSoTimeout(5000);
                 new Thread(() -> {acceptClients();}).start();
                 System.out.println("Successfully opened port " + port + " in ServerSocketManager.openPort()");
             } catch(IOException e) {
-                System.out.println("Failed to create ServerSocket with port \"" + port + "\" in Server.Communicator.ServerSocket");
+                System.out.println("Failed to create ServerSocket with port \"" + port + "\" in ServerSocketManager.openPort()");
             }
         } else {
             System.out.println("Port is already open in ServerSocketManager.openPort()! Previous port: " + serverSocket.getLocalPort() + ", new port: " + port);
@@ -164,20 +172,30 @@ public class ServerSocketManager {
                     packetsReceived.add(packet);
                 }
             } catch (IOException e) {
-                System.out.println("Failed to receive packet in ServerSocketManager.receiveDatagramPackets()");
-                EngineCalculator.printExceptionInfo(e);
+                if (Game.server != null && Game.server.shouldStopServer == false) { // Don't print warnings if server is shutting down
+                    System.out.println("Failed to receive packet in ServerSocketManager.receiveDatagramPackets()");
+                    EngineCalculator.printExceptionInfo(e);
+                }
             }
         }
     }
     
     private void acceptClients() { // !!! !WARNING! this method occupies the thread until the server goes offline!!!
-        while (Game.server.shouldStopServer == false) {
+        while (Game.server != null && Game.server.shouldStopServer == false) {
+            acceptSocketsThreadPOR = EngineCalculator.getPOR();
             try {
                 Socket newClientSocket = serverSocket.accept();
+                newClientSocket.setSoTimeout(5000);
                 int playerID = Server.getNewPlayerID();
                 sockets.add(new ServerSocketHandler(newClientSocket, playerID));
                 System.out.println("Accepted Client with id " + playerID);
             } catch (IOException ignore) {}
+        }
+        try {
+            serverSocket.close();
+            //serverSocket.setReuseAddress(true);
+        } catch (IOException e) {
+            System.out.println("Failed to close serverSocket in ServerSocketManager.acceptClients()!");
         }
     }
 
@@ -295,13 +313,18 @@ public class ServerSocketManager {
     }
 
     public Integer getClientID(InetAddress clientAddress, int clientPort) {
+         return getClientID(clientAddress, clientPort, false);
+    }
+    public Integer getClientID(InetAddress clientAddress, int clientPort, boolean suppressErrors) {
         for (ServerSocketHandler handler : sockets) {
             if (handler.clientAddress == clientAddress && handler.clientPort == clientPort) {
                 return handler.clientID;
             }
         }
-        System.out.println("Could not find ServerSocketHandler in sockets with the address " + clientAddress + " and the port " + clientPort + " in ServerSocketManager.getClientID()!");
-        EngineCalculator.printStackTrace();
+        if (suppressErrors == false) {
+            System.out.println("Could not find ServerSocketHandler in sockets with the address " + clientAddress + " and the port " + clientPort + " in ServerSocketManager.getClientID()!");
+            EngineCalculator.printStackTrace();
+        }
         return null;
     }
     public ArrayList<Packet> getReceivedPackets() {
@@ -313,15 +336,38 @@ public class ServerSocketManager {
     }
 
     public String getLocalAddress() {
-        try {
-            String address = InetAddress.getByName("localhost").toString();
-            return (address.startsWith("localhost/") ? address.split("localhost/")[1] : address) + ":" + port;
-        } catch(UnknownHostException e) {
-            return "ERROR";
-        }
+        return getLocalIPAddress();
+        //try {
+        //    String address = InetAddress.getByName("localhost").toString();
+        //    return (address.startsWith("localhost/") ? address.split("localhost/")[1] : address) + ":" + port;
+        //} catch(UnknownHostException e) {
+        //    return "ERROR";
+        //}
     }
 
-    public String getPublicAddress() {
+    public static String getLocalIPAddress() { // This method was generated by Gemini AI.  #AI
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            for (NetworkInterface netInterface : Collections.list(interfaces)) {
+                // Skip loopback (127.0.0.1) and inactive/virtual interfaces
+                if (netInterface.isLoopback() || !netInterface.isUp() || netInterface.isVirtual()) {
+                    continue;
+                }
+                
+                Enumeration<InetAddress> addresses = netInterface.getInetAddresses();
+                for (InetAddress address : Collections.list(addresses)) {
+                    // Filter for a valid, site-local IPv4 address
+                    if (address instanceof Inet4Address && address.isSiteLocalAddress()) {
+                        return address.getHostAddress();
+                    }
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return "Could not determine local IP";
+    }
+    public String getPublicAddress() { // This method was generated by Gemini AI.  #AI
         // A list of reliable APIs that return *only* the plain-text IP address
         String[] IP_SERVICES = {
             "https://amazonaws.com",
@@ -357,20 +403,13 @@ public class ServerSocketManager {
         }
         return "All IP services failed. Last error: " + (lastException != null ? lastException.getMessage() : "Unknown error");
     }
-    public String brokenGetPublicAddress() {
-        try {
-            // Second:  https://amazonaws.com
-            // First:   https://://amazonaws.com
-            URL url = URI.create("https://amazonaws.com").toURL();
-            BufferedReader br = new BufferedReader(new InputStreamReader(url.openStream()));
-
-            return br.readLine().trim();
-            
-        } catch(IOException e) {
-            return "ERROR";
+    public void addPacketToGenerate(PacketPurpose purpose) {
+        ComplexPacketPurpose complexPurpose = new ComplexPacketPurpose(purpose);
+        if (packetsToGenerate.contains(complexPurpose) == false) {
+            packetsToGenerate.add(complexPurpose);
         }
     }
-    public void addPacketToGenerate(ServerPacketPurpose purpose) {
+    public void addPacketToGenerate(ComplexPacketPurpose purpose) {
         if (packetsToGenerate.contains(purpose) == false) {
             packetsToGenerate.add(purpose);
         }

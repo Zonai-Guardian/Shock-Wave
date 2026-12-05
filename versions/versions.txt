@@ -12,7 +12,7 @@ Version numbers and what they added or changed:
 			fixed client rendering,
 			fixed networking errors,
 			added some menus,
-0.2.1 - Fixed bugs, improved networking, added toggles,
+0.2.1 - Fixed bugs, improved networking, added toggles
 			improved server thread management,
 			added toggle,
 			added fullscreen toggling,
@@ -20,6 +20,13 @@ Version numbers and what they added or changed:
 			fixed mouse position bug,
 			fixed icons not showing bug,
 			fixed public ip address retrieval
+0.2.2 - Added chat, fixed networking bugs, fixed crashes
+			added chat menus,
+			added chat hotkey,
+			added debug toggle in settings,
+			fixed client and server crash causes,
+			fixed connecting bugs,
+			fixed client disconnection bugs and logic
 
 
 

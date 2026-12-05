@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketException;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 import com.shockWave.Game;
 import com.shockWave.engine.EngineCalculator;
+import com.shockWave.networking.ComplexPacketPurpose;
 import com.shockWave.networking.Packet;
 import com.shockWave.networking.PacketManager;
 import com.shockWave.networking.PacketWrapper;
@@ -45,7 +47,7 @@ public class ClientSocketManager {
 
     // Packet List Stuff
     private PacketWrapper splitPacketWrapper = new PacketWrapper(null);
-    public LinkedBlockingQueue<PacketPurpose> packetsToGenerate = new LinkedBlockingQueue<>();
+    public LinkedBlockingQueue<ComplexPacketPurpose> packetsToGenerate = new LinkedBlockingQueue<>();
     public LinkedBlockingQueue<Packet> packetsToSend = new LinkedBlockingQueue<>();
     public LinkedBlockingQueue<Packet> packetsReceived = new LinkedBlockingQueue<>();
     public LinkedBlockingQueue<Packet> packetsForDevice = new LinkedBlockingQueue<>(); // This will hold packets for the server if it is on this device
@@ -62,7 +64,9 @@ public class ClientSocketManager {
 
     private void startSocket() {
         try {
-            socket = new Socket(serverAddress, serverPort);
+            socket = new Socket();
+            socket.setSoTimeout(5000);
+            socket.connect(new InetSocketAddress(serverAddress, serverPort), 5000);
             socketInputStream = new DataInputStream(socket.getInputStream());
             socketOutputStream = new DataOutputStream(socket.getOutputStream());
             
@@ -78,6 +82,7 @@ public class ClientSocketManager {
             try {
                 // Create Datagram Socket
                 datagramSocket = new DatagramSocket();
+                datagramSocket.setSoTimeout(5000);
                 // Start a new thread receiving packets
                 new Thread(() -> {receiveDatagramPackets();}).start();
             } catch (SocketException e) {
@@ -89,10 +94,11 @@ public class ClientSocketManager {
 
     public void shutDown() {
         shouldShutDown = true;
+        System.out.println("ClientSocketManager.shutDown() has been called!");
         // idk what else to do at the moment
     }
     public boolean isReadyToShutDown() {
-        return isPacketReceivingThreadRunning && isDatagramPacketReceivingThreadRunning;
+        return !isPacketReceivingThreadRunning && !isDatagramPacketReceivingThreadRunning;
     }
 
 
@@ -149,8 +155,6 @@ public class ClientSocketManager {
             if (socketPackets.isEmpty() == false) {
                 PacketManager.writePacketsToOutputStream(socketOutputStream, socketPackets);
                 
-            System.out.println("Packet Success 1!");
-                // This should be good...
             }
         }
     }
@@ -198,16 +202,24 @@ public class ClientSocketManager {
                 }
                                 
             } catch (IOException e) {
-                System.out.println("Failed to receive packet in ClientSocketManager.receiveDatagramPackets()");
-                EngineCalculator.printExceptionInfo(e);
+                if (shouldShutDown == false && e.getMessage().contains("Receive timed out") == false) { // Only print the error if the client is not supposed to be shutting down
+                    System.out.println("Failed to receive packet in ClientSocketManager.receiveDatagramPackets()");
+                    EngineCalculator.printExceptionInfo(e);
+                }
             }
         }
 
         isDatagramPacketReceivingThreadRunning = false;
     }
     public void addPurposeToGenerate(PacketPurpose purpose) {
-        if (packetsToGenerate.contains(purpose) == false) {
-            packetsToGenerate.add(purpose);
+        ComplexPacketPurpose complexPurpose = new ComplexPacketPurpose(purpose);
+        if (packetsToGenerate.contains(complexPurpose) == false) {
+            packetsToGenerate.add(complexPurpose);
+        }
+    }
+    public void addPurposeToGenerate(ComplexPacketPurpose complexPurpose) {
+        if (packetsToGenerate.contains(complexPurpose) == false) { // Doesn't send the EXACT same ComplexPacketPurpose
+            packetsToGenerate.add(complexPurpose);
         }
     }
 }

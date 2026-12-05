@@ -33,7 +33,7 @@ public class PacketManager {
                                  // Server -> Client  Int posX, Int posY, double velocityX, double velocityY, byte Direction4  desc: The server tells the client their transform
         UPDATE_PLAYERS_TRANSFORM, //Server -> Client  Loop {short id, int posX, int posY, int velX, int velY, byte Direction4} (loop end is id == -2)  desc: The server updates the client about all players that moved since the last update
         
-        
+        SEND_CHAT_MESSAGE, // tbd / todo
         // Disconnect
         DISCONNECT
     }
@@ -53,7 +53,6 @@ public class PacketManager {
             return false;
         }
         for (Packet packet : packets) {
-            System.out.println("Writting packet data to a DataOutputStream!...");
             try {
                 outputStream.writeByte(EngineCalculator.enumToInteger(PacketDataType.class, PacketDataType.PURPOSE));
                 outputStream.writeShort(packet.packetPurpose);

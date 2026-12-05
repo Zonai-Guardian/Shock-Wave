@@ -21,7 +21,7 @@ public class GTextField extends GComponent {
 
     public GTextField(String exampleText, String acceptedCharacters, int maxLength, boolean doSpacesCoundAsChars) {
         this.exampleText = exampleText;
-        if (acceptedCharacters.length() > 0) {
+        if (acceptedCharacters != null && acceptedCharacters.length() > 0) {
             this.acceptedCharacters = new ArrayList<String>(Arrays.asList(acceptedCharacters.split("")));
         }
         this.maxLength = maxLength;

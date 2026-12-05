@@ -10,6 +10,8 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Map;
 
 import com.shockWave.Game;
@@ -53,7 +55,7 @@ public class GraphicsCalculator {
         Game.displayScale = new Point2D.Double(scaleX, scaleY);
     }
     
-    //image minipulation:
+    // Image Manipulation:
     public static BufferedImage scaleImageAlpha(BufferedImage originalImage, double alphaMultiplier) {
         int width = originalImage.getWidth();
         int height = originalImage.getHeight();
@@ -189,6 +191,59 @@ public class GraphicsCalculator {
         g.dispose();
         return copy;
     }
+
+
+    // Text Calculations:
+    public static ArrayList<String> separateStringIntoLines(String string, int maxWidth, FontMetrics fm) {
+        ArrayList<String> lines = new ArrayList<>();
+        String currentLine = "";
+
+        ArrayList<String> words = new ArrayList<>(Arrays.asList(string.split(" ")));
+        for (int i = 0; i < words.size(); i++) {
+            String word = words.get(i);
+            // If this is the first word on this line
+            if (currentLine.isEmpty()) {
+                // If word is too long for line
+                if (fm.stringWidth(word) > maxWidth) { // Don't need to add currentLine because it is blank
+                    // Separate the characters into separate lines
+                    for (String character : word.split("")) {
+                        // Switch to new line
+                        if (fm.stringWidth(currentLine + character) > maxWidth) {
+                            lines.add(currentLine);
+                            currentLine = character;
+                        } else {
+                            // Add to current line
+                            currentLine = currentLine + character;
+                        }
+                    }
+                } else {
+                    // Word can fit into line
+                    if (word.isEmpty()) {
+                        currentLine = " " + word; // There were multiple spaces in a row
+                    } else {
+                        currentLine = word; // currentLine is empty so there's no need for a space
+                    }
+                }
+            } else { // Line already has text in it
+                // If word is too large to fit in line
+                if (fm.stringWidth(currentLine + " " + word) > maxWidth) {
+                    // Switch lines and make the word be handled again
+                    lines.add(currentLine);
+                    currentLine = "";
+                    i--;
+                    continue;
+                } else { // Word can fit in line
+                    currentLine = currentLine + " " + word;
+                }
+            }
+        }
+        if (currentLine.isBlank() == false) {
+            lines.add(currentLine);
+        }
+
+        return lines;
+    }
+
 
     //old
     public static int getStringWidth(String string, FontMetrics fm) {

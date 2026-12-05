@@ -35,7 +35,7 @@ public class KeyBindings {
         // Keyboard Keybinds
         keyboardBindings.put("pause", new KeyboardInput("escape"));
         keyboardBindings.put("freeze", new KeyboardInput("z", true));
-        keyboardBindings.put("notification", new KeyboardInput("x"));
+        keyboardBindings.put("notification", new KeyboardInput("x + c"));
 
         keyboardBindings.put("move_south", new KeyboardInput("s"));
         keyboardBindings.put("move_west", new KeyboardInput("a"));
@@ -62,9 +62,11 @@ public class KeyBindings {
         // Keyboard Keybinds
         keyboardBindings.put("back", new KeyboardInput("escape"));
         keyboardBindings.put("accept", new KeyboardInput("enter"));
-        keyboardBindings.put("force_quit", new KeyboardInput("delete", true));
+        keyboardBindings.put("force_quit", new KeyboardInput("delete + ctrl", true));
         keyboardBindings.put("copy", new KeyboardInput("c", true));
         keyboardBindings.put("paste", new KeyboardInput("v", true));
+        keyboardBindings.put("open_chat", new KeyboardInput("t"));
+        keyboardBindings.put("show_chat", new KeyboardInput("r"));
 
         // Mouse Keybinds
         mouseBindings.put("click", new MouseInput(MouseButton.LEFT));
@@ -80,6 +82,22 @@ public class KeyBindings {
         for (Entry <String, KeyboardInput> e : keyboardBindings.entrySet()) {
             if (e.getValue().keyboardKey.equals(keyText)) {
                 handleAction(e.getKey(), wasPressed, e.getValue().isUrgent, game);
+            } else if (e.getValue().keyboardKey.contains("+") && e.getValue().keyboardKey.split("\\+").length > 0) {
+                // This checks if the key is multiple keys (like "delete + ctrl + h") and checks that all of them are held down or were pressed.
+                boolean didPressOneRecently = false; // This makes sure that one of the keybinds was acually pressed to activate this method and that its not activating extra actions
+                boolean didPressAll = true;
+                for (String splitBinding : e.getValue().keyboardKey.split("\\+")) {
+                    if (splitBinding.trim().equals(keyText)) {
+                        didPressOneRecently = true;
+                    } else if (Game.keyboard.heldKeys.contains(splitBinding.trim())) {
+                        // Continue
+                    } else {
+                        didPressAll = false;
+                    }
+                }
+                if (didPressOneRecently && didPressAll) {
+                    handleAction(e.getKey(), wasPressed, e.getValue().isUrgent, game);
+                }
             }
         }
     }
@@ -112,7 +130,7 @@ public class KeyBindings {
         }
 
         if (isUrgent) {
-            game.activateAction(action, wasPressed);
+            game.activateAction(action, wasPressed); // Activates keybind immediately instead of waiting for the other thread to do it
         } else {
             game.handleAction(action, wasPressed);
         }

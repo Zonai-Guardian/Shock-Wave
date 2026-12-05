@@ -37,6 +37,8 @@ import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
 import java.awt.image.AffineTransformOp;
 import java.awt.image.BufferedImage;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -94,8 +96,22 @@ public class EngineCalculator {
         return (int)(seconds * Game.TARGET_UPS); //this uses the target updates/second (fps) from the Game class in claculations.
     }
 
+    public static String getLocalTime(String format) {
+        if (format == null) {format = "hh:mm:ss";}
+        LocalTime localTime = LocalTime.now();
 
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(format);
+
+        return localTime.format(formatter);
+    }
+    public static boolean isCharLetter(Character character) {
+        String string = character.toString();
+        return string.toLowerCase().equals(string.toUpperCase()) == false;
+    }
     // Random-Related Methods
+    public static int getPOR() { // This is to get a random number that's always the same width to be a POR (Proof Of Running)
+        return randomRange(10, 99);
+    }
     public static int randomInt(int bound) {
         if (bound == 0) {return 0;} 
         if (bound > 0) {

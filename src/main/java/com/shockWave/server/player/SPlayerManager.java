@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.shockWave.Game;
 import com.shockWave.engine.EngineCalculator;
+import com.shockWave.networking.ComplexPacketPurpose;
 import com.shockWave.networking.PacketManager.PacketPurpose;
 import com.shockWave.server.ServerPacketPurpose;
 
@@ -32,8 +33,11 @@ public class SPlayerManager {
     public void removePlayer(short id) {
         if (players.containsKey(id)) {
             players.remove(id);
-            Game.server.socketManager.addPacketToGenerate(new ServerPacketPurpose(PacketPurpose.DELETE_PLAYER_IN_CLIENT, id));
+            Game.server.socketManager.addPacketToGenerate(new ComplexPacketPurpose(PacketPurpose.DELETE_PLAYER_IN_CLIENT, (Short)null, id));
         }
+    }
+    public boolean doesPlayerExist(short id) {
+        return players.containsKey(id);
     }
     public Map<Short, SPlayer> getPlayerMap() {
         return players;

@@ -47,6 +47,7 @@ public class Keyboard {
         if (keysToIgnore.contains(code)) {return;}
         if (heldKeys.contains(code) == false) {
             heldKeys.add(code);
+            
             game.handleButtonPress(code, true);
         }
         if (keysForTyping.contains(code)) {
