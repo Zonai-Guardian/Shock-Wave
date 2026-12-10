@@ -64,6 +64,19 @@ public class ConsoleController {
         controllerManager.update();
         hasBeenInitialized = true;
     }
+    public void clearInput() {
+        leftJoystick.x = 0;
+        leftJoystick.y = 0;
+        rightJoystick.x = 0;
+        rightJoystick.y = 0;
+        leftJoystickZone = Direction5.CENTER;
+        rightJoystickZone = Direction5.CENTER;
+        framesInLeftJoystickZone = 0;
+        framesInRightJoystickZone = 0;
+        heldButtons.clear();
+        framesSinceButtonPress.clear();
+        framesSinceButtonRelease.clear();
+    }
 
 
     // Updaters

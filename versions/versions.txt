@@ -27,6 +27,11 @@ Version numbers and what they added or changed:
 			fixed client and server crash causes,
 			fixed connecting bugs,
 			fixed client disconnection bugs and logic
+0.2.3 - Improved fullscreen/windowed toggling, fixed input bugs
+			changed fullscreen mode to not use a GraphicsDevice object,
+			made the game restore the location and size of the window when fullscreen is turned off,
+			fixed input bugs where the game would not catch key or button releases when the game was not focused or was being resized,
+			made the server connection notification properly show the port number
 
 
 

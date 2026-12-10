@@ -177,4 +177,10 @@ public class KeyBindings {
         //no remappings
         return remappings;
     }
+    public void clearInput() {
+        actionsHeld.clear();
+        Game.mouse.heldButtons.clear();
+        Game.keyboard.heldKeys.clear();
+        Game.controller.clearInput();
+    }
 }

@@ -1,6 +1,4 @@
 To Do:
-	Fix connecting between different devices
-	Add chat feature
 	Optimize jar file size by generating the large shading images with code
 	Switch to Netty BEFORE making fast paced combat
 	
@@ -10,4 +8,7 @@ To Do:
 
 Done:
 	Make and commit website
+	Add chat feature
+	Fix connecting between different devices
+	Make the server connection notification properly show the port number
     

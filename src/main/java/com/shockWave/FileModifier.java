@@ -17,7 +17,10 @@ import javax.sound.sampled.Clip;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
+import com.shockWave.engine.EngineCalculator;
 import com.shockWave.graphics.GraphicsCalculator;
+import com.shockWave.graphics.animations.Animation;
+import com.shockWave.graphics.animations.AnimationFrame;
 import com.shockWave.savers.KeyBindings;
 import com.shockWave.savers.Settings;
 
@@ -113,14 +116,13 @@ public class FileModifier {
             return Paths.get("").toAbsolutePath();
         }
     }
-    /*
-    public Animation loadAnimation(int tileWidth, int tileHeight, String spriteName, String animationName, int frameLength) {
+    public Animation loadAnimation(int tileWidth, int tileHeight, String spriteName, String animationName, int frameLength, String path) {
         Animation anim = new Animation(animationName);
-        BufferedImage sprite = loadImage(spriteName);
+        BufferedImage sprite = loadImage(spriteName, path);
         if (sprite == null) {
-            System.out.println("sprite '" + spriteName + ".png' is null!");
+            System.out.println("sprite '" + spriteName + "' is null!");
         } else if (sprite.getWidth() % tileWidth != 0 || sprite.getHeight() % tileHeight != 0) {
-            System.out.println("sprite '" + spriteName + ".png' (Size X: " + sprite.getWidth() + " Y: " + sprite.getHeight() + ") is not in sections of " + tileWidth + " x " + tileHeight + "!");
+            System.out.println("sprite '" + spriteName + "' (Size X: " + sprite.getWidth() + " Y: " + sprite.getHeight() + ") is not in sections of " + tileWidth + " x " + tileHeight + "!");
         } else {
             for (int yi = 0; yi <= sprite.getHeight() - tileHeight; yi += tileWidth) {
                 for (int xi = 0; xi <= sprite.getWidth() - tileWidth; xi += tileWidth) {
@@ -130,24 +132,18 @@ public class FileModifier {
         }
         return anim;
     }
-    public Animation loadFlatAnimation(String spriteName, String animationName, int frameLength, boolean reverseFrames, boolean mirrorFramesX, boolean mirrorFramesY, boolean loops) {
+    public Animation loadFlatAnimation(String fileName, String animationName, String path, int frameLength, boolean reverseFrames, boolean mirrorFramesX, boolean mirrorFramesY, boolean loops) {
         Animation anim = new Animation(animationName.toLowerCase(), loops);
-        BufferedImage sprite = null;
-        try {
-            sprite = ImageIO.read(getClass().getResource("resources/images/" + spriteName + ".png"));
-        } catch (IOException | IllegalArgumentException e) {
-            e.printStackTrace(); // If image loading fails
-            System.out.println("Image failed to load: " + spriteName + ".png");
-        }
+        BufferedImage sprite = loadImage(fileName, path);
         if (sprite == null) {
-            System.out.println("sprite '" + spriteName + ".png' is null!");
+            System.out.println("sprite '" + fileName + "' is null!");
         } else if (sprite.getWidth() % sprite.getHeight() != 0) {
-            System.out.println("sprite '" + spriteName + ".png' (Size X: " + sprite.getWidth() + " Y: " + sprite.getHeight() + ") is not in sections of " + sprite.getHeight() + " x " + sprite.getHeight() + "!");
+            System.out.println("sprite '" + fileName + "' (Size X: " + sprite.getWidth() + " Y: " + sprite.getHeight() + ") is not in sections of " + sprite.getHeight() + " x " + sprite.getHeight() + "!");
         } else {
             for (int xi = 0; xi <= sprite.getWidth() - sprite.getHeight(); xi += sprite.getHeight()) {
                 BufferedImage pendingImage = sprite.getSubimage(xi, 0, sprite.getHeight(), sprite.getHeight());
                 if (mirrorFramesX || mirrorFramesY) {
-                    anim.frames.add(new AnimationFrame(PointCalculator.mirrorImage(pendingImage, mirrorFramesX, mirrorFramesY), frameLength));
+                    anim.frames.add(new AnimationFrame(EngineCalculator.mirrorImage(pendingImage, mirrorFramesX, mirrorFramesY), frameLength));
                 } else {
                     anim.frames.add(new AnimationFrame(pendingImage, frameLength));
                 }
@@ -158,6 +154,7 @@ public class FileModifier {
         }
         return anim;
     }
+    /*
     public BufferedImage loadScaledImage(int x, int y, String name) {
         BufferedImage usableImage = null;
         try {

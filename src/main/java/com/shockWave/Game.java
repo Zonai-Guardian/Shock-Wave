@@ -20,6 +20,7 @@ import com.shockWave.input.ConsoleController;
 import com.shockWave.input.InputPlaceHolder;
 import com.shockWave.input.Keyboard;
 import com.shockWave.input.Mouse;
+import com.shockWave.libraries.AnimationLibrary;
 import com.shockWave.libraries.ConstantLibrary;
 import com.shockWave.libraries.ImageLibrary;
 import com.shockWave.networking.ServerSocketHandler;
@@ -27,7 +28,6 @@ import com.shockWave.notification.Notification;
 import com.shockWave.notification.NotificationManager;
 import com.shockWave.savers.KeyBindings;
 import com.shockWave.savers.Settings;
-import com.shockWave.savers.Settings.DebugEnum;
 import com.shockWave.server.Server;
 import com.shockWave.server.Server.ServerState;
 //Maven imports
@@ -38,6 +38,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 
 import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -49,23 +50,33 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Image;
 import java.awt.Insets;
 import java.awt.Point;
+import java.awt.Rectangle;
+import java.awt.TexturePaint;
 import java.awt.Toolkit;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.event.WindowFocusListener;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /*
 Programmer Codes:
-  #Danger  //Terminates or stops the game to some extent
-  #Warning  //Code that should be enabled was dissabled for some reason
-  #InDev  //Code that is unfinished that will need worked on more before it can work properly
+  #Danger   // Terminates or stops the game to some extent
+  #Warning  // Code that should be enabled was dissabled for some reason
+  #InDev    // Code that is unfinished that will need worked on more before it can work properly
+  #AI       // The method or code near this tag was made entirely or partially by AI (or SI, as some poeple call it)
 */
 
 // Bible Link: https://www.biblegateway.com/passage/?search=Genesis%201&version=NIV
@@ -81,24 +92,23 @@ Programmer Codes:
     settings rendering
     client shut down
     public ip address retrieval
-   Not Done:
-    sherver shut down
     chat
+    sherver shut down
+   Not Done:
 */
 public class Game implements Runnable {
     //this class will handle all of the ui and game status/state and all variables that should not be deleted when the player exits a world
     
     private static JFrame frame;
     private static GamePanel panel;
-    // Get the default screen device and set full-screen
-    private GraphicsDevice graphicsDevice = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+    
     //resolution scaling
     public static Dimension gameResolution = new Dimension(1920, 1080); //this is the resolution that the game will be drawn at and then the Graphics will automatically scale and center it.
     public static FitTypes gameFitType = FitTypes.FIT;
     public static Point2D.Double displayScale = new Point2D.Double(1.0, 1.0);
     public static Point displayOffset = new Point(0, 0);
     //windowed or full-screen
-    public static Dimension windowedSize = new Dimension(gameResolution.width / 2, gameResolution.height / 2);
+    public static Rectangle windowBounds = new Rectangle(-1, -1, gameResolution.width / 2, gameResolution.height / 2);
     public static boolean isFullScreen = false;
 
     //game loop vars
@@ -151,6 +161,7 @@ public class Game implements Runnable {
     
     //libraries
     public static ImageLibrary images = new ImageLibrary();
+    public static AnimationLibrary animations = new AnimationLibrary();
     public MenuBackgroundManager menuBackgroundManager = new MenuBackgroundManager(
         new String[] {
             "background1",
@@ -178,13 +189,23 @@ public class Game implements Runnable {
 
     public void start() {
         frame = new JFrame("Shock Wave");
-
-        frame.setPreferredSize(windowedSize);
+        frame.addWindowFocusListener(new WindowAdapter() {
+            @Override
+            public void windowLostFocus(WindowEvent e) {
+                Game.keyBindings.clearInput(); // Clears input when the window looses focus (caused input to stick wierdly)
+            }
+        });
         panel = new GamePanel();
+        panel.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                Game.keyBindings.clearInput(); // Clears input when the component is resized (caused input to stick wierdly)
+            }
+        });
 
         updateFullScreen();
 
-        new Thread(this).start();
+        new Thread(this).start(); // Actually calls the run method but on a new thread. idk why I don't just use this thread...
     }
     public static void exitGame(int index) {
         Game.controller.controllerManager.quitSDLGamepad(); //discard controller data?
@@ -211,44 +232,95 @@ public class Game implements Runnable {
         }
     }
     public void setFullScreen() {
+        windowBounds = frame.getBounds();
+
         isFullScreen = true;
         frame.dispose();
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setUndecorated(true);
         frame.setResizable(false);
         frame.add(panel);
-        if (graphicsDevice.isFullScreenSupported()) {
-            graphicsDevice.setFullScreenWindow(frame);
-        } else {
-            // Fallback if full-screen not supported
-            frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
-            frame.setVisible(true);
-        }
+
+        frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
+        frame.setVisible(true);
+        requestFocus();
     }
     public void setWindowed() {
         isFullScreen = false;
         frame.dispose();
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.addComponentListener(new ComponentAdapter() {
-            // This is disabled because it gets the window stuck at max size even in windowed mode when toggling fullscreen
-
-            //@Override
-            //public void componentResized(ComponentEvent e) {
-            //    windowedSize = new Dimension(panel.getWidth(), panel.getHeight());
-            //}
-        });
         frame.setUndecorated(false);
         frame.setResizable(true);
+        //frame.setShape(new Ellipse2D.Double(0, 0, gameResolution.width / 2, gameResolution.height / 2));
         frame.add(panel);
-        if (graphicsDevice.isFullScreenSupported()) {
-            graphicsDevice.setFullScreenWindow(null);
-        }
         
         frame.setExtendedState(JFrame.NORMAL);
-        frame.setPreferredSize(windowedSize);
+        
+        // Set Size:
+        int width = 0;
+        int height = 0;
+        int xOffset = 0;
+        int yOffset = 0;
+        switch (gameFitType) {
+            case FIT:
+                // Set the window size to the size of the displayed game with no extra space on the sides or top
+                if (windowBounds.height * 16 / 9 > windowBounds.width) {
+                    width = windowBounds.width;
+                    height = windowBounds.width * 9 / 16;
+                    yOffset = (windowBounds.height - height) / 2;
+                } else {
+                    height = windowBounds.height;
+                    width = windowBounds.height * 16 / 9;
+                    xOffset = (windowBounds.width - width) / 2;
+                }
+                break;
+            case FILL:
+                // Set the window size to the size of the displayed game with no extra space on the sides or top
+                if (windowBounds.height * 16 / 9 < windowBounds.width) {
+                    width = windowBounds.width;
+                    height = windowBounds.width * 9 / 16;
+                    yOffset = (windowBounds.height - height) / 2;
+                } else {
+                    height = windowBounds.height;
+                    width = windowBounds.height * 16 / 9;
+                    xOffset = (windowBounds.width - width) / 2;
+                }
+                break;
+            case STRETCH:
+                // Don't change them
+                width = windowBounds.width;
+                height = windowBounds.height;
+                break;
+            case CENTER:
+                // Set the size to exactly what gameResolution is
+                width = gameResolution.width;
+                height = gameResolution.height;
+                yOffset = (windowBounds.height - height) / 2;
+                xOffset = (windowBounds.width - width) / 2;
+                break;
+        }
+        frame.setPreferredSize(new Dimension(width, height));
+        frame.pack(); // Set insets
+        
+        // Use insets
+        width += getFrameInsets().left + getFrameInsets().right;
+        height += getFrameInsets().top + getFrameInsets().bottom;
+        windowBounds.width = width;
+        windowBounds.height = height;
+        frame.setPreferredSize(new Dimension(width, height));
+
         frame.pack();
-        frame.setLocationRelativeTo(null);
+        if (windowBounds.x == -1 && windowBounds.y == -1) {
+            frame.setLocationRelativeTo(null);
+        } else {
+            frame.setLocation(new Point(windowBounds.x + xOffset - getFrameInsets().left / 2, windowBounds.y + yOffset - getFrameInsets().top / 2));
+        }
         frame.setVisible(true);
+        requestFocus();
+    }
+    private void requestFocus() {
+        frame.toFront();
+        frame.requestFocus();
         panel.requestFocusInWindow();
     }
 
@@ -282,7 +354,7 @@ public class Game implements Runnable {
             // Print FPS and UPS every second
             if (System.currentTimeMillis() - timer >= 1000) {
                 if (updates < 40) {System.out.println("FPS: " + updates);} // prints if fps drops below 40
-                if (packetGroupsSent < 2) {System.out.println("PGSPS: " + packetGroupsSent);} // prints if pgsps (packet groups sent per second) drops below 15
+                if (packetGroupsSent < 15) {System.out.println("PGSPS: " + packetGroupsSent);} // prints if pgsps (packet groups sent per second) drops below 15
                 fps = updates;
                 pgsps = packetGroupsSent;
                 updates = 0;
@@ -297,7 +369,7 @@ public class Game implements Runnable {
     public void startServer(int port) {
         Game.server = new Server(port);
         if (client != null) {gameState = GameState.PLAY;}
-        String message = "Connect locally with \"" + server.socketManager.getLocalAddress() + "\" or publicly with \"" + server.socketManager.getPublicAddress() + "\"";
+        String message = "Connect locally with \"" + server.socketManager.getLocalAddress() + ":" + server.socketManager.getPort() + "\" or publicly with \"" + server.socketManager.getPublicAddress() + ":" + server.socketManager.getPort() + "\"";
         notificationManager.addNotification(new Notification("Successfully Started Server", message, "serverIcon", 30.0));
     }
     public static void shutDownServer() {
@@ -857,6 +929,8 @@ public class Game implements Runnable {
             Graphics2D g = (Graphics2D) gOriginal.create();
             g.translate(displayOffset.x, displayOffset.y);
             g.scale(displayScale.x, displayScale.y);
+            g.setClip(0, 0, gameResolution.width, gameResolution.height);
+            //g.setClip(new Ellipse2D.Double(0, 0, 1500, 800));
             //g.shear(0.5, 0.0);  // Oh my...
             
             render(g);
@@ -970,6 +1044,132 @@ public class Game implements Runnable {
                 g.drawImage(barForeground, barCorner.x, barCorner.y, loadingBarSize.width, loadingBarSize.height, null);
             }
         }
+        private Point triangleCenter = new Point(Game.gameResolution.width / 2, Game.gameResolution.height / 2);
+        private int triangleSize = 500;
+        private Point pointA = EngineCalculator.rotateAndDistancePoint(triangleCenter, 0.0, triangleSize);
+        private Point pointB = EngineCalculator.rotateAndDistancePoint(triangleCenter, 120.0, triangleSize);
+        private Point pointC = EngineCalculator.rotateAndDistancePoint(triangleCenter, 240.0, triangleSize);
+
+        private void renderGeometry(ArrayList<String> debugInfo, String header, Graphics2D g) {
+            
+            //g.rotate(Math.toRadians(45), gameResolution.width / 2, gameResolution.height / 2);
+
+            if (images.contains("hsb_wheel") == false) {images.add("hsb_wheel", createColorWheel(triangleSize * 2, 1f));}
+            g.drawImage(images.get("hsb_wheel"), triangleCenter.x - images.get("hsb_wheel").getWidth() / 2, triangleCenter.y - images.get("hsb_wheel").getHeight() / 2, null);
+
+            float colorOne = 0.08f;
+            float colorTwo = 0.5f;
+
+            Point mouse = Game.mouse.getCursorDisplayCoords();
+            Point2D.Double mouseD = new Point2D.Double(mouse.x, mouse.y);
+            
+            double distanceA = EngineCalculator.getDistanceBetweenPoints(pointA, mouse);
+            double distanceB = EngineCalculator.getDistanceBetweenPoints(pointB, mouse);
+            double distanceC = EngineCalculator.getDistanceBetweenPoints(pointC, mouse);
+
+            Point2D.Double pointAB = EngineCalculator.getLineIntersection(mouseD, EngineCalculator.rotateAndDistancePoint(mouseD, 60, triangleSize), new Point2D.Double(pointA.x, pointA.y), new Point2D.Double(pointB.x, pointB.y));
+            Point2D.Double pointBC = EngineCalculator.getLineIntersection(mouseD, EngineCalculator.rotateAndDistancePoint(mouseD, 180, triangleSize), new Point2D.Double(pointB.x, pointB.y), new Point2D.Double(pointC.x, pointC.y));
+            Point2D.Double pointCA = EngineCalculator.getLineIntersection(mouseD, EngineCalculator.rotateAndDistancePoint(mouseD, 300, triangleSize), new Point2D.Double(pointC.x, pointC.y), new Point2D.Double(pointA.x, pointA.y));
+
+            double distanceAB = EngineCalculator.getDistanceBetweenPoints(pointAB, mouseD);
+            double distanceBC = EngineCalculator.getDistanceBetweenPoints(pointBC, mouseD);
+            double distanceCA = EngineCalculator.getDistanceBetweenPoints(pointCA, mouseD);
+
+            g.setColor(Color.BLACK);
+            g.setStroke(new BasicStroke(5));
+
+            g.drawPolygon(EngineCalculator.pointsToPolygon(new ArrayList<>(Arrays.asList(new Point[]{pointA, pointB, pointC}))));
+            
+            g.setColor(getLineColor(distanceA, distanceB, distanceC, colorOne));
+            g.drawLine(pointA.x, pointA.y, mouse.x, mouse.y);
+
+            g.setColor(getLineColor(distanceB, distanceC, distanceA, colorOne));
+            g.drawLine(pointB.x, pointB.y, mouse.x, mouse.y);
+            
+            g.setColor(getLineColor(distanceC, distanceA, distanceB, colorOne));
+            g.drawLine(pointC.x, pointC.y, mouse.x, mouse.y);
+            
+
+            g.setColor(getLineColor(distanceAB, distanceBC, distanceCA, colorTwo));
+            g.drawLine((int)pointAB.x, (int)pointAB.y, mouse.x, mouse.y);
+
+            g.setColor(getLineColor(distanceBC, distanceCA, distanceAB, colorTwo));
+            g.drawLine((int)pointBC.x, (int)pointBC.y, mouse.x, mouse.y);
+            
+            g.setColor(getLineColor(distanceCA, distanceAB, distanceBC, colorTwo));
+            g.drawLine((int)pointCA.x, (int)pointCA.y, mouse.x, mouse.y);
+
+            debugInfo.add(header + "Geometry Info");
+            debugInfo.add("distanceA: " + distanceA);
+            debugInfo.add("distanceB: " + distanceB);
+            debugInfo.add("distanceC: " + distanceC);
+            debugInfo.add("total    : " + (distanceA + distanceB + distanceC));
+            debugInfo.add("");
+            debugInfo.add("distanceAB: " + distanceAB);
+            debugInfo.add("distanceBC: " + distanceBC);
+            debugInfo.add("distanceCA: " + distanceCA);
+            debugInfo.add("total    : " + (distanceAB + distanceBC + distanceCA));
+
+            /*
+            // 1. Load your pattern image
+            BufferedImage patternImg = images.get("hsb_wheel");
+
+            // 2. Define the anchor rectangle (controls the tile size)
+            Rectangle2D anchor = new Rectangle2D.Double(0, 0, patternImg.getWidth(), patternImg.getHeight());
+            TexturePaint texture = new TexturePaint(patternImg, anchor);
+
+            // 3. Apply the texture as the Paint and set a thick Stroke
+            g.setPaint(texture);
+            g.setStroke(new BasicStroke(60f)); // Line thickness
+
+            // 4. Draw your line or shape
+            g.drawLine(pointA.x, pointA.y, (int)pointBC.x, (int)pointBC.y);
+            */
+
+        }
+        private Color getLineColor(double d1, double d2, double d3, float colorHue) {
+            float colorBrightness = 0;
+            if (d1 < d2 && d1 < d3) {
+                colorBrightness = 1f;
+            } else if (d1 < d2 || d1 < d3) {
+                colorBrightness = 0.75f;
+            } else {
+                colorBrightness = 0.5f;
+            }
+
+            return Color.getHSBColor(colorHue + colorBrightness * 0.2f, 1f, colorBrightness);
+        }
+
+    private BufferedImage createColorWheel(int diameter, float brightness) {
+        BufferedImage img = new BufferedImage(diameter, diameter, BufferedImage.TYPE_INT_ARGB);
+        float radius = diameter / 2.0f;
+
+        for (int y = 0; y < diameter; y++) {
+            for (int x = 0; x < diameter; x++) {
+                float dx = x - radius;
+                float dy = y - radius;
+                double distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance <= radius && distance >= radius / 2) {
+                    // Angle in radians [-PI, PI] mapped to [0.0, 1.0]
+                    float hue = (float) ((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI));
+                    float saturation = (float) (distance / radius);
+
+                    int rgb = Color.HSBtoRGB(hue, saturation, brightness);
+
+                    // Smooth the outer 1-pixel edge (anti-aliasing)
+                    int alpha = 255;
+                    if (distance > radius - 1.0) {
+                        alpha = (int) ((radius - distance) * 255);
+                    }
+
+                    int argb = (alpha << 24) | (rgb & 0x00FFFFFF);
+                    img.setRGB(x, y, argb);
+                }
+            }
+        }
+        return img;
+    }
         private void renderDebug(Graphics2D g) {
             if (settings.isDebugEnabled == false) {return;}
             
@@ -977,6 +1177,9 @@ public class Game implements Runnable {
             String header = "<header>";
             // This setup will controll debug rendering order.
             for (Settings.DebugEnum value : Settings.DebugEnum.values()) {
+                renderGeometry(debugStrings, header, g);
+                if (true) {break;} // Don't fill with the rest of the debug info, but also don't cause an error
+
                 if (settings.getDebugList().contains(value) == false) {continue;}
                 switch(value) {
                     case GCOMPONENT_BACKGROUNDS:

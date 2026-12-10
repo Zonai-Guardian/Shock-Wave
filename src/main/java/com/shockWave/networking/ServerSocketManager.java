@@ -334,7 +334,9 @@ public class ServerSocketManager {
         if (Game.client != null) {Game.client.socketManager.packetsForDevice.drainTo(receivedPackets);}
         return receivedPackets;
     }
-
+    public String getPort() {
+        return "" + port;
+    }
     public String getLocalAddress() {
         return getLocalIPAddress();
         //try {
@@ -393,7 +395,7 @@ public class ServerSocketManager {
                         result = result.trim();
                         // Verify that what we got back actually looks like an IP address (and not HTML)
                         if (!result.startsWith("<") && (result.contains(".") || result.contains(":"))) {
-                            return result + ":" + port; 
+                            return result; 
                         }
                     }
                 }
